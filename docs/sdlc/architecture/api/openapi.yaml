@@ -2,6 +2,461 @@
 openapi: 3.1.0
 info:
   title: note pad
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: 'Sign in a verified user; returns an opaque session token in the body.
+        Generic error message does not reveal which field '
+      description: Sign in a verified user; returns an opaque session token in the
+        body. Generic error message does not reveal which field was wrong; unverified
+        accounts refused with resend offer.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: 200 {token, expires_at} | 401 generic invalid credentials |
+            403 email not verified
+  /auth/logout:
+    post:
+      summary: End the current session immediately by revoking the token server-side.
+      description: End the current session immediately by revoking the token server-side.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (empty)
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/password-reset/confirm:
+    post:
+      summary: Set a new password using a single-use, time-limited reset token; stores
+        only the hash.
+      description: Set a new password using a single-use, time-limited reset token;
+        stores only the hash.
+      operationId: post_auth_password_reset_confirm
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{token, new_password}'
+      responses:
+        '200':
+          description: '200 {reset: true} | 400 invalid/used/expired with resend offer
+            | 422 password rules'
+  /auth/password-reset/request:
+    post:
+      summary: Request a reset link to the registered email; always replies 'check
+        your inbox' regardless of whether the email exists.
+      description: Request a reset link to the registered email; always replies 'check
+        your inbox' regardless of whether the email exists.
+      operationId: post_auth_password_reset_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email}'
+      responses:
+        '200':
+          description: '200 {message: ''check your inbox''}'
+  /auth/register:
+    post:
+      summary: Create an account with an unused email and a password meeting the rules;
+        stores only the hash and sends a verification e
+      description: Create an account with an unused email and a password meeting the
+        rules; stores only the hash and sends a verification email. Rejects duplicate
+        email or weak password.
+      operationId: post_auth_register
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: '201 {message: ''verify your email''} | 409 email already registered
+            | 422 password rules'
+  /auth/resend-verification:
+    post:
+      summary: Resend the verification email for an unverified account.
+      description: Resend the verification email for an unverified account.
+      operationId: post_auth_resend_verification
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email}'
+      responses:
+        '200':
+          description: '200 {message: ''check your inbox''}'
+  /auth/verify:
+    post:
+      summary: Confirm email ownership using a single-use, time-limited token; activates
+        the account.
+      description: Confirm email ownership using a single-use, time-limited token;
+        activates the account.
+      operationId: post_auth_verify
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{token}'
+      responses:
+        '200':
+          description: '200 {verified: true} | 400 invalid/used/expired with resend
+            offer'
+  /notes:
+    get:
+      summary: List the signed-in user's own notes; supports ?q= full-text search,
+        ?tag= filter, and ?trash=true for the trash view. Re
+      description: List the signed-in user's own notes; supports ?q= full-text search,
+        ?tag= filter, and ?trash=true for the trash view. Returns last-edited time
+        per note.
+      operationId: get_notes
+      parameters: []
+      responses:
+        '200':
+          description: 200 [{id, title, snippet, updated_at, tags}]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a new empty note owned by the signed-in user and return it for
+        editing.
+      description: Create a new empty note owned by the signed-in user and return
+        it for editing.
+      operationId: post_notes
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{title?, content_json?}'
+      responses:
+        '200':
+          description: 201 {id, title, content_json, updated_at}
+      security:
+      - bearerAuth: []
+  /notes/{id}:
+    get:
+      summary: Fetch one of the user's own notes with full rich-text content, checklists
+        and tags.
+      description: Fetch one of the user's own notes with full rich-text content,
+        checklists and tags.
+      operationId: get_notes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {id, title, content_json, tags, updated_at} | 404
+      security:
+      - bearerAuth: []
+    patch:
+      summary: 'Auto-save endpoint: update title/content; refreshes extracted text
+        and updated_at. Returns the new timestamp for the sav'
+      description: 'Auto-save endpoint: update title/content; refreshes extracted
+        text and updated_at. Returns the new timestamp for the saved confirmation.'
+      operationId: patch_notes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{title?, content_json?}'
+      responses:
+        '200':
+          description: 200 {updated_at} | 404
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Move a note to trash (soft delete) so it can be restored.
+      description: Move a note to trash (soft delete) so it can be restored.
+      operationId: delete_notes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+  /notes/{id}/permanent:
+    delete:
+      summary: Permanently delete a trashed note after confirmation so it no longer
+        appears anywhere.
+      description: Permanently delete a trashed note after confirmation so it no longer
+        appears anywhere.
+      operationId: delete_notes_id_permanent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+  /notes/{id}/restore:
+    post:
+      summary: Restore a note from trash back to the active list with content, formatting
+        and tags intact.
+      description: Restore a note from trash back to the active list with content,
+        formatting and tags intact.
+      operationId: post_notes_id_restore
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'path: id'
+      responses:
+        '200':
+          description: 200 {id, updated_at} | 404
+      security:
+      - bearerAuth: []
+  /notes/{id}/tags:
+    post:
+      summary: Attach one or more tag labels to a note, creating tags that do not
+        yet exist for the user.
+      description: Attach one or more tag labels to a note, creating tags that do
+        not yet exist for the user.
+      operationId: post_notes_id_tags
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{names: [string]}'
+      responses:
+        '200':
+          description: 200 {tags} | 404
+      security:
+      - bearerAuth: []
+  /notes/{id}/tags/{tag_id}:
+    delete:
+      summary: Remove a tag from a note.
+      description: Remove a tag from a note.
+      operationId: delete_notes_id_tags_tag_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tag_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+  /tags:
+    get:
+      summary: List the signed-in user's tags for filtering.
+      description: List the signed-in user's tags for filtering.
+      operationId: get_tags
+      parameters: []
+      responses:
+        '200':
+          description: 200 [{id, name}]
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - email_verified
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - expires_at
+      - created_at
+    email_tokens:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        purpose:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - purpose
+      - expires_at
+      - created_at
+    notes:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        content_json:
+          type: string
+        content_text:
+          type: string
+        search_vector:
+          type: string
+        deleted_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - content_json
+      - content_text
+      - created_at
+      - updated_at
+    tags:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - name
+      - created_at
+    note_tags:
+      type: object
+      properties:
+        note_id:
+          type: string
+          format: uuid
+        tag_id:
+          type: string
+          format: uuid
+      required:
+      - note_id
+      - tag_id
